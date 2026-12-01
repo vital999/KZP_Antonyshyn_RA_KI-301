@@ -25,7 +25,7 @@ public final class Main {
     /**
      * Точка входу.
      *
-     * @param args {@code --help}, {@code --version}, {@code --input <файл>}, {@code --output <файл>}
+     * @param args {@code --help}, {@code --version}, {@code --input <файл>}, {@code --output <файл>}, {@code --details}
      */
     public static void main(String[] args) {
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
@@ -39,8 +39,11 @@ public final class Main {
         }
         Path input = DEFAULT_INPUT;
         Path output = DEFAULT_OUTPUT;
+        boolean details = false;
         for (int i = 0; i < args.length; i++) {
-            if ("--input".equals(args[i]) && i + 1 < args.length) {
+            if ("--details".equals(args[i])) {
+                details = true;
+            } else if ("--input".equals(args[i]) && i + 1 < args.length) {
                 input = Path.of(args[++i]);
             } else if ("--output".equals(args[i]) && i + 1 < args.length) {
                 output = Path.of(args[++i]);
@@ -49,7 +52,7 @@ public final class Main {
                 System.exit(2);
             }
         }
-        System.exit(run(input, output, out));
+        System.exit(run(input, output, out, details));
     }
 
     /**
@@ -61,6 +64,19 @@ public final class Main {
      * @return код завершення: 0 — успіх, 1 — помилка вводу-виводу або немає коректних записів
      */
     static int run(Path input, Path output, PrintStream out) {
+        return run(input, output, out, false);
+    }
+
+    /**
+     * Виконує обробку файла з можливістю додати деталі за форматами.
+     *
+     * @param input   шлях до вхідного CSV у кодуванні UTF-8
+     * @param output  шлях до файла звіту
+     * @param out     потік для консольного виводу
+     * @param details {@code true} — додати до звіту розділ {@link DetailsFormatter}
+     * @return код завершення: 0 — успіх, 1 — помилка вводу-виводу або немає коректних записів
+     */
+    static int run(Path input, Path output, PrintStream out, boolean details) {
         List<String> lines;
         try {
             lines = Files.readAllLines(input, StandardCharsets.UTF_8);
@@ -71,6 +87,9 @@ public final class Main {
         CatalogProcessor processor = new CatalogProcessor();
         processor.processAll(lines);
         String report = ReportFormatter.format(processor);
+        if (details) {
+            report += DetailsFormatter.format(processor.books());
+        }
         out.print(report);
         try {
             Files.writeString(output, report, StandardCharsets.UTF_8);
@@ -83,9 +102,10 @@ public final class Main {
     }
 
     private static String helpText() {
-        return String.format("Використання: java -jar book-catalog.jar [--input файл.csv] [--output звіт.txt]%n"
+        return String.format("Використання: java -jar book-catalog.jar [--input файл.csv] [--output звіт.txt] [--details]%n"
+                + "  --details   додати деталі за форматами (час читання, кількість)%n"
                 + "  --help      показати довідку%n"
                 + "  --version   показати версію та номер збірки%n"
-                + "Формат рядка: назва;автор;сторінки;ціна (UTF-8, роздільник ';')%n");
+                + "Формат рядка: назва;автор;сторінки;ціна[;printed|electronic] (UTF-8, роздільник ';')%n");
     }
 }

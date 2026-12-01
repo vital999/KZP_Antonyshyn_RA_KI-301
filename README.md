@@ -21,11 +21,14 @@
 UTF-8, один запис у рядку, поля розділено `;`:
 
 ```
-назва;автор;сторінки;ціна
+назва;автор;сторінки;ціна[;формат]
 Кобзар;Тарас Шевченко;368;245.50
+Лісова пісня;Леся Українка;160;75.00;electronic
 ```
 
-`сторінки` — ціле додатне число, `ціна` — невід'ємне число з крапкою.
+- `сторінки` — ціле додатне число.
+- `ціна` — невід'ємне число з крапкою.
+- `формат` (необов'язковий, з ЛР3) — `printed`/`electronic` або `друкована`/`електронна`. Якщо поля немає, книжка друкована, тож файли ЛР1–ЛР2 читаються без змін.
 
 ## Збирання та запуск
 
@@ -35,10 +38,13 @@ UTF-8, один запис у рядку, поля розділено `;`:
 ./mvnw clean verify          # Linux / macOS
 mvnw.cmd clean verify        # Windows
 
-java -jar target/book-catalog-1.1.0.jar --help
-java -jar target/book-catalog-1.1.0.jar --version
-java -jar target/book-catalog-1.1.0.jar --input data/input.csv --output report.txt
+java -jar target/book-catalog-1.2.0.jar --help
+java -jar target/book-catalog-1.2.0.jar --version
+java -jar target/book-catalog-1.2.0.jar --input data/input.csv --output report.txt
+java -jar target/book-catalog-1.2.0.jar --input data/input-formats.csv --details
 ```
+
+`--details` додає до звіту розділ з форматом, місцем зберігання й часом читання кожної книжки. Звичайний звіт без цього ключа не змінився з ЛР1.
 
 ## Приклад
 
@@ -61,8 +67,12 @@ java -jar target/book-catalog-1.1.0.jar --input data/input.csv --output report.t
 ```
 src/main/java/ua/lpnu/kzp/
   Main.java             аргументи командного рядка, читання/запис файлів
-  Book.java             клас-сутність «книжка»: незмінні поля, перевірка в конструкторі,
+  Book.java             абстрактний sealed базовий тип: спільні поля й інваріанти,
                         фабрика fromCsv, будівник Book.Builder
+  PrintedBook.java      підтип «друкована»: 2 хв на сторінку
+  ElectronicBook.java   підтип «електронна»: 1.5 хв на сторінку + 6 хв на завантаження
+  BookFormat.java       enum форматів: код CSV, підпис, створення підтипу
+  DetailsFormatter.java розділ --details: поліморфний час читання, кількість за форматами
   PagePrice.java        record «сторінки — ціна» для накопичення сум
   CatalogSummary.java   record з підсумковими показниками для звіту
   CatalogProcessor.java перетворює рядки на Book, збирає помилки, рахує підсумок
@@ -93,3 +103,22 @@ ai/                          ролі агентів ШІ
 - **ЛР1:** рядок розбирався масивом `String[]`, показники зберігалися в окремих змінних `CatalogProcessor`.
 - **ЛР2:** кожен коректний рядок стає об'єктом `Book`, підсумок описує record `CatalogSummary`, суми накопичуються через record `PagePrice`.
 - Формат CSV, показники й текст звіту не змінилися. Це перевіряє `CompatibilityTest`, який порівнює звіт з еталоном версії v1.0.0.
+
+## Ієрархія книжок (ЛР3)
+
+```
+          Book (abstract sealed)
+         /                      \
+  PrintedBook (final)     ElectronicBook (final)
+```
+
+| Елемент | Що робить |
+|---|---|
+| `Book` | спільні поля `title`, `author`, `pages`, `price`, їхні інваріанти, `equals`/`hashCode`, абстрактні `format()` і `readingHours()` |
+| `PrintedBook` | `readingHours()` = сторінки × 2 хв |
+| `ElectronicBook` | `readingHours()` = 6 хв + сторінки × 1.5 хв |
+| `BookFormat` | enum `PRINTED`/`ELECTRONIC`; `create(...)` створює потрібний підтип, тож `fromCsv` обходиться без `if` за типом |
+
+- **Рівність:** однаковий клас і однакові чотири поля. Друкована й електронна книжки з однаковими даними не рівні.
+- **Спадкування замість композиції:** друкована та електронна книжки *є різновидами* книжки й мають спільний стан та інваріанти.
+- **Запечатаність:** `sealed ... permits` фіксує набір підтипів. `switch` у `DetailsFormatter.storageNote` перевіряється компілятором на вичерпність.
