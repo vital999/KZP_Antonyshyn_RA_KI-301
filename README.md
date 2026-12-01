@@ -142,3 +142,18 @@ ai/                          ролі агентів ШІ
 - групування «за жанром» → «за форматом».
 
 Додатково (завдання із зірочкою) є дворівневе групування `countByFormatAndAuthor()`.
+
+## Сховище та CSV-експорт (ЛР5)
+
+```
+java -jar target/book-catalog-1.4.0.jar --records data/records.csv [--export out.csv] [--json out.json]
+java -jar target/book-catalog-1.4.0.jar --benchmark 20000
+```
+
+- `Repository<T>` (`ua.lpnu.kzp.storage`) — типобезпечне сховище: `add`, `addAll`, `all()` (незмінний знімок), `find(Predicate<? super T>)`. `CatalogProcessor` зберігає книжки в `Repository<Book>`.
+- `@CsvColumn("назва")` (RUNTIME, FIELD) описує стовпець. `AnnotatedFields` знаходить анотовані поля рефлексією (з суперкласами), сортує їх за Java-іменем поля і кешує.
+- `CsvExporter<T>` і `JsonExporter<T>` реалізують `Exporter<T>` і не знають жодного предметного класу. Запис: `Path` + `Files.writeString(..., UTF_8, TRUNCATE_EXISTING)`, роздільник записів `CRLF` (RFC 4180) — файл однаковий на всіх ОС.
+- `CsvParser` — автомат над усім текстом: коми й перенесення всередині лапок, `""`, `\r\n`/`\n`/`\r`, BOM. `CsvImporter` перевіряє заголовок і кількість полів, а предметний розбір виконує `BookRecord.fromCsv`.
+- Помилки — `DataStorageException` (checked) з первинною причиною в `getCause()`.
+
+Запис варіанта 1 — `BookRecord(title, author, year, pages, genre)`; заголовок CSV — `автор,жанр,сторінки,назва,рік`; ключ відновлення — назва + автор. Дані: `data/records.csv` (8 записів, зокрема з комою й лапками та багаторядковий), `data/records-broken.csv` (хибне число), `data/records-empty.csv` (лише заголовок).
