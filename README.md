@@ -35,9 +35,9 @@ UTF-8, один запис у рядку, поля розділено `;`:
 ./mvnw clean verify          # Linux / macOS
 mvnw.cmd clean verify        # Windows
 
-java -jar target/book-catalog-1.0.0.jar --help
-java -jar target/book-catalog-1.0.0.jar --version
-java -jar target/book-catalog-1.0.0.jar --input data/input.csv --output report.txt
+java -jar target/book-catalog-1.1.0.jar --help
+java -jar target/book-catalog-1.1.0.jar --version
+java -jar target/book-catalog-1.1.0.jar --input data/input.csv --output report.txt
 ```
 
 ## Приклад
@@ -59,9 +59,37 @@ java -jar target/book-catalog-1.0.0.jar --input data/input.csv --output report.t
 ## Структура
 
 ```
-src/main/java/ua/lpnu/kzp/   Main, CatalogProcessor, ReportFormatter, BuildInfo
-src/test/java/ua/lpnu/kzp/   тести JUnit 5
+src/main/java/ua/lpnu/kzp/
+  Main.java             аргументи командного рядка, читання/запис файлів
+  Book.java             клас-сутність «книжка»: незмінні поля, перевірка в конструкторі,
+                        фабрика fromCsv, будівник Book.Builder
+  PagePrice.java        record «сторінки — ціна» для накопичення сум
+  CatalogSummary.java   record з підсумковими показниками для звіту
+  CatalogProcessor.java перетворює рядки на Book, збирає помилки, рахує підсумок
+  ReportFormatter.java  текст звіту (Locale.ROOT, %n)
+  BuildInfo.java        версія + номер збірки CI
+src/test/java/ua/lpnu/kzp/   тести JUnit 5 (ЛР1 + ЛР2)
+src/test/resources/          еталонний звіт v1.0.0 для перевірки сумісності
 data/input.csv               приклад даних (коректні й хибні рядки)
 ai/                          ролі агентів ШІ
 .github/workflows/ci.yml     GitHub Actions: verify на Ubuntu, Windows, macOS
 ```
+
+## Клас `Book` і правила валідації (ЛР2)
+
+| Поле | Тип | Правило |
+|---|---|---|
+| `title` | `String` | не `null`, не порожній (пробіли по краях обрізаються) |
+| `author` | `String` | не `null`, не порожній |
+| `pages` | `int` | `> 0` |
+| `price` | `double` | `>= 0`, скінченне число |
+
+- Усі поля `private final`, сеттерів немає — об'єкт незмінний.
+- Конструктор перевіряє інваріанти. `Book.fromCsv(line)` перевіряє лише структуру рядка й числовий формат, а предметні правила делегує конструктору, тож вони не дублюються.
+- `Book.builder()...build()` теж викликає конструктор, тобто не обходить перевірок.
+
+### Відмінності від ЛР1
+
+- **ЛР1:** рядок розбирався масивом `String[]`, показники зберігалися в окремих змінних `CatalogProcessor`.
+- **ЛР2:** кожен коректний рядок стає об'єктом `Book`, підсумок описує record `CatalogSummary`, суми накопичуються через record `PagePrice`.
+- Формат CSV, показники й текст звіту не змінилися. Це перевіряє `CompatibilityTest`, який порівнює звіт з еталоном версії v1.0.0.

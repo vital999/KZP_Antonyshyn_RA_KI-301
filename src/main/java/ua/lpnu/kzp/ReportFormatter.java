@@ -15,19 +15,30 @@ public final class ReportFormatter {
      * @return багаторядковий звіт із платформним роздільником рядків
      */
     public static String format(CatalogProcessor processor) {
+        return format(processor.summary());
+    }
+
+    /**
+     * Створює текст звіту з підсумку. Формат збігається з ЛР1.
+     *
+     * @param summary обчислені показники каталогу
+     * @return багаторядковий звіт із платформним роздільником рядків
+     */
+    public static String format(CatalogSummary summary) {
         StringBuilder report = new StringBuilder();
         report.append(String.format(Locale.ROOT, "=== Звіт по каталогу книжок ===%n"));
-        report.append(String.format(Locale.ROOT, "%-28s %d%n", "Коректних записів:", processor.validCount()));
-        report.append(String.format(Locale.ROOT, "%-28s %.2f%n", "Середня кількість сторінок:", processor.averagePages()));
-        if (processor.validCount() > 0) {
+        report.append(String.format(Locale.ROOT, "%-28s %d%n", "Коректних записів:", summary.validCount()));
+        report.append(String.format(Locale.ROOT, "%-28s %.2f%n", "Середня кількість сторінок:", summary.averagePages()));
+        Book top = summary.mostExpensive();
+        if (top != null) {
             report.append(String.format(Locale.ROOT, "%-28s %s, %.2f грн%n", "Найдорожча книга:",
-                    processor.mostExpensiveTitle(), processor.maxPrice()));
+                    top.displayName(), top.price()));
         } else {
             report.append(String.format(Locale.ROOT, "%-28s немає даних%n", "Найдорожча книга:"));
         }
-        report.append(String.format(Locale.ROOT, "%-28s %.2f грн%n", "Сумарна вартість каталогу:", processor.totalPrice()));
-        report.append(String.format(Locale.ROOT, "Пропущено рядків: %d%n", processor.errors().size()));
-        for (String error : processor.errors()) {
+        report.append(String.format(Locale.ROOT, "%-28s %.2f грн%n", "Сумарна вартість каталогу:", summary.totalPrice()));
+        report.append(String.format(Locale.ROOT, "Пропущено рядків: %d%n", summary.errors().size()));
+        for (String error : summary.errors()) {
             report.append(String.format(Locale.ROOT, "  %s%n", error));
         }
         return report.toString();
