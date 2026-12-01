@@ -9,13 +9,20 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Тести класу-сутності {@link Book}: конструктор, fromCsv, builder, toString. */
+/**
+ * Тести класу-сутності {@link Book}: конструктор, fromCsv, builder, toString (ЛР2).
+ *
+ * <p>У ЛР3 {@code Book} став абстрактним, тому {@code new Book(...)} замінено на
+ * {@code new PrintedBook(...)} — друкований формат є значенням за замовчуванням.
+ * Рядок із п'ятьма полями тепер означає формат, тож очікуване повідомлення для
+ * {@code a;b;1;2;3} змінено, а перевірку зайвих полів перенесено на шість полів.</p>
+ */
 class BookTest {
 
     @Test
     void constructorStoresValidValues() {
         // Arrange + Act
-        Book book = new Book("Кобзар", "Тарас Шевченко", 368, 245.50);
+        Book book = new PrintedBook("Кобзар", "Тарас Шевченко", 368, 245.50);
         // Assert
         assertEquals("Кобзар", book.title());
         assertEquals("Тарас Шевченко", book.author());
@@ -26,7 +33,7 @@ class BookTest {
 
     @Test
     void constructorStripsSpacesAroundText() {
-        Book book = new Book("  Кобзар ", " Тарас Шевченко  ", 1, 0);
+        Book book = new PrintedBook("  Кобзар ", " Тарас Шевченко  ", 1, 0);
         assertEquals("Кобзар", book.title());
         assertEquals("Тарас Шевченко", book.author());
     }
@@ -34,7 +41,7 @@ class BookTest {
     @Test
     void boundaryValuesAreAccepted() {
         // Граничні значення: 1 сторінка та нульова ціна (безкоштовна книжка).
-        Book book = new Book("Брошура", "Автор", 1, 0.0);
+        Book book = new PrintedBook("Брошура", "Автор", 1, 0.0);
         assertEquals(1, book.pages());
         assertEquals(0.0, book.price(), 0.0);
     }
@@ -52,26 +59,27 @@ class BookTest {
     })
     void constructorRejectsInvalidValues(String title, String author, int pages, double price, String message) {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> new Book(title, author, pages, price));
+                () -> new PrintedBook(title, author, pages, price));
         assertEquals(message, error.getMessage());
     }
 
     @Test
     void constructorRejectsNullText() {
-        assertThrows(NullPointerException.class, () -> new Book(null, "Автор", 1, 1));
-        assertThrows(NullPointerException.class, () -> new Book("Назва", null, 1, 1));
+        assertThrows(NullPointerException.class, () -> new PrintedBook(null, "Автор", 1, 1));
+        assertThrows(NullPointerException.class, () -> new PrintedBook("Назва", null, 1, 1));
     }
 
     @Test
     void fromCsvParsesValidLine() {
         Book book = Book.fromCsv("Тигролови;Іван Багряний;304;189.00");
-        assertEquals(new Book("Тигролови", "Іван Багряний", 304, 189.0), book);
+        assertEquals(new PrintedBook("Тигролови", "Іван Багряний", 304, 189.0), book);
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "Місто;Валер'ян Підмогильний;352       | очікується 4 поля, отримано 3",
-        "a;b;1;2;3                             | очікується 4 поля, отримано 5",
+        "a;b;1;2;3;4                           | очікується 4 поля, отримано 6",
+        "a;b;1;2;3                             | невідомий формат книжки: 3",
         "Захар Беркут;Іван Франко;двісті;150.00 | числове поле має помилковий формат",
         "Назва;Автор;10;12,50                  | числове поле має помилковий формат",
         ";Невідомий автор;100;50.00            | порожня назва або автор",
@@ -93,23 +101,23 @@ class BookTest {
 
     @Test
     void toStringUsesDotAsDecimalSeparator() {
-        Book book = new Book("Кобзар", "Тарас Шевченко", 368, 245.5);
+        Book book = new PrintedBook("Кобзар", "Тарас Шевченко", 368, 245.5);
         assertEquals("Book[title=Кобзар, author=Тарас Шевченко, pages=368, price=245.50]", book.toString());
     }
 
     @Test
     void equalBooksHaveEqualHashCodes() {
-        Book first = new Book("A", "B", 10, 1.5);
-        Book second = new Book("A", "B", 10, 1.5);
+        Book first = new PrintedBook("A", "B", 10, 1.5);
+        Book second = new PrintedBook("A", "B", 10, 1.5);
         assertEquals(first, second);
         assertEquals(first.hashCode(), second.hashCode());
-        assertNotEquals(first, new Book("A", "B", 11, 1.5));
+        assertNotEquals(first, new PrintedBook("A", "B", 11, 1.5));
     }
 
     @Test
     void builderCreatesSameBookAsConstructor() {
         Book built = Book.builder().title("Чорна рада").author("Пантелеймон Куліш").pages(288).price(210.75).build();
-        assertEquals(new Book("Чорна рада", "Пантелеймон Куліш", 288, 210.75), built);
+        assertEquals(new PrintedBook("Чорна рада", "Пантелеймон Куліш", 288, 210.75), built);
     }
 
     @Test
@@ -121,6 +129,6 @@ class BookTest {
 
     @Test
     void pagePriceReflectsBook() {
-        assertEquals(new PagePrice(368, 245.5), new Book("Кобзар", "Тарас Шевченко", 368, 245.5).pagePrice());
+        assertEquals(new PagePrice(368, 245.5), new PrintedBook("Кобзар", "Тарас Шевченко", 368, 245.5).pagePrice());
     }
 }
