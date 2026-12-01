@@ -1,7 +1,9 @@
 package ua.lpnu.kzp;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * Перетворює рядки каталогу на об'єкти {@link Book} і обчислює показники варіанта 1.
@@ -24,9 +26,11 @@ public final class CatalogProcessor {
      * @param lines рядки вхідного файла (нумерація у повідомленнях починається з 1)
      */
     public void processAll(List<String> lines) {
-        for (int index = 0; index < lines.size(); index++) {
-            processLine(lines.get(index), index + 1);
-        }
+        // Номер рядка потрібен у повідомленнях, тому потік іде за індексами.
+        // forEach тут — кінцева дія над станом процесора (його призначення), а не
+        // накопичення результату запиту у сторонній список.
+        IntStream.range(0, lines.size())
+                .forEach(index -> processLine(lines.get(index), index + 1));
     }
 
     /**
@@ -55,14 +59,15 @@ public final class CatalogProcessor {
      * @return незмінний підсумок для звіту
      */
     public CatalogSummary summary() {
-        PagePrice totals = PagePrice.ZERO;
-        Book mostExpensive = null;
-        for (Book book : books) {
-            totals = totals.plus(book.pagePrice());
-            if (mostExpensive == null || book.price() > mostExpensive.price()) {
-                mostExpensive = book;
-            }
-        }
+        // ЛР4: цикл замінено потоками. reduce накопичує суму через незмінний record,
+        // а max з BinaryOperator.maxBy залишає першу книжку серед рівних за ціною —
+        // так само, як строге «>» у циклі ЛР2.
+        PagePrice totals = books.stream()
+                .map(Book::pagePrice)
+                .reduce(PagePrice.ZERO, PagePrice::plus);
+        Book mostExpensive = books.stream()
+                .max(Comparator.comparingDouble(Book::price))
+                .orElse(null);
         return new CatalogSummary(books.size(), totals, mostExpensive, errors);
     }
 
