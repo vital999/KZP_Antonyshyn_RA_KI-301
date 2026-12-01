@@ -38,10 +38,11 @@ UTF-8, один запис у рядку, поля розділено `;`:
 ./mvnw clean verify          # Linux / macOS
 mvnw.cmd clean verify        # Windows
 
-java -jar target/book-catalog-1.2.0.jar --help
-java -jar target/book-catalog-1.2.0.jar --version
-java -jar target/book-catalog-1.2.0.jar --input data/input.csv --output report.txt
-java -jar target/book-catalog-1.2.0.jar --input data/input-formats.csv --details
+java -jar target/book-catalog-1.3.0.jar --help
+java -jar target/book-catalog-1.3.0.jar --version
+java -jar target/book-catalog-1.3.0.jar --input data/input.csv --output report.txt
+java -jar target/book-catalog-1.3.0.jar --input data/input-formats.csv --details
+java -jar target/book-catalog-1.3.0.jar --input data/library.csv --queries
 ```
 
 `--details` додає до звіту розділ з форматом, місцем зберігання й часом читання кожної книжки. Звичайний звіт без цього ключа не змінився з ЛР1.
@@ -73,6 +74,8 @@ src/main/java/ua/lpnu/kzp/
   ElectronicBook.java   підтип «електронна»: 1.5 хв на сторінку + 6 хв на завантаження
   BookFormat.java       enum форматів: код CSV, підпис, створення підтипу
   DetailsFormatter.java розділ --details: поліморфний час читання, кількість за форматами
+  CatalogQueries.java   п'ять запитів Stream API + пошук Optional (ЛР4)
+  QueriesFormatter.java розділ --queries
   PagePrice.java        record «сторінки — ціна» для накопичення сум
   CatalogSummary.java   record з підсумковими показниками для звіту
   CatalogProcessor.java перетворює рядки на Book, збирає помилки, рахує підсумок
@@ -122,3 +125,20 @@ ai/                          ролі агентів ШІ
 - **Рівність:** однаковий клас і однакові чотири поля. Друкована й електронна книжки з однаковими даними не рівні.
 - **Спадкування замість композиції:** друкована та електронна книжки *є різновидами* книжки й мають спільний стан та інваріанти.
 - **Запечатаність:** `sealed ... permits` фіксує набір підтипів. `switch` у `DetailsFormatter.storageNote` перевіряється компілятором на вичерпність.
+
+## Запити Stream API (ЛР4)
+
+| № | Метод `CatalogQueries` | Конвеєр | Результат |
+|---|---|---|---|
+| 1 | `withAtLeastPages(300)` | `filter(pages >= n)` → `toList()` | `List<Book>` |
+| 2 | `displayNames()` | `map(displayName)` → `distinct` → `sorted` → `toList()` | `List<String>` |
+| 3 | `countByFormat()` | `groupingBy(format, EnumMap, counting())` | `Map<BookFormat, Long>` |
+| 4 | `pageStatistics()` | `summarizingInt(pages)` | `IntSummaryStatistics` |
+| 5 | `topByPages(5)` | `sorted(сторінки↓, назва, автор)` → `limit(5)` | `List<Book>` |
+| — | `findByTitle(title)` | `filter(назва)` → `findFirst()` | `Optional<Book>` |
+
+Порівняно з таблицею варіантів поля уточнено під наявну модель (рік і жанр у CSV відсутні, а формат файла змінювати не можна):
+- фільтр «від 2020 року» → «від 300 сторінок»;
+- групування «за жанром» → «за форматом».
+
+Додатково (завдання із зірочкою) є дворівневе групування `countByFormatAndAuthor()`.

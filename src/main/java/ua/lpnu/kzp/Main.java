@@ -25,7 +25,7 @@ public final class Main {
     /**
      * Точка входу.
      *
-     * @param args {@code --help}, {@code --version}, {@code --input <файл>}, {@code --output <файл>}, {@code --details}
+     * @param args {@code --help}, {@code --version}, {@code --input <файл>}, {@code --output <файл>}, {@code --details}, {@code --queries}
      */
     public static void main(String[] args) {
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
@@ -40,9 +40,12 @@ public final class Main {
         Path input = DEFAULT_INPUT;
         Path output = DEFAULT_OUTPUT;
         boolean details = false;
+        boolean queries = false;
         for (int i = 0; i < args.length; i++) {
             if ("--details".equals(args[i])) {
                 details = true;
+            } else if ("--queries".equals(args[i])) {
+                queries = true;
             } else if ("--input".equals(args[i]) && i + 1 < args.length) {
                 input = Path.of(args[++i]);
             } else if ("--output".equals(args[i]) && i + 1 < args.length) {
@@ -52,7 +55,7 @@ public final class Main {
                 System.exit(2);
             }
         }
-        System.exit(run(input, output, out, details));
+        System.exit(run(input, output, out, details, queries));
     }
 
     /**
@@ -77,6 +80,20 @@ public final class Main {
      * @return код завершення: 0 — успіх, 1 — помилка вводу-виводу або немає коректних записів
      */
     static int run(Path input, Path output, PrintStream out, boolean details) {
+        return run(input, output, out, details, false);
+    }
+
+    /**
+     * Виконує обробку файла з необов'язковими розділами деталей і запитів.
+     *
+     * @param input   шлях до вхідного CSV у кодуванні UTF-8
+     * @param output  шлях до файла звіту
+     * @param out     потік для консольного виводу
+     * @param details {@code true} — додати розділ {@link DetailsFormatter}
+     * @param queries {@code true} — додати розділ {@link QueriesFormatter}
+     * @return код завершення: 0 — успіх, 1 — помилка вводу-виводу або немає коректних записів
+     */
+    static int run(Path input, Path output, PrintStream out, boolean details, boolean queries) {
         List<String> lines;
         try {
             lines = Files.readAllLines(input, StandardCharsets.UTF_8);
@@ -90,6 +107,9 @@ public final class Main {
         if (details) {
             report += DetailsFormatter.format(processor.books());
         }
+        if (queries) {
+            report += QueriesFormatter.format(new CatalogQueries(processor.books()));
+        }
         out.print(report);
         try {
             Files.writeString(output, report, StandardCharsets.UTF_8);
@@ -102,8 +122,9 @@ public final class Main {
     }
 
     private static String helpText() {
-        return String.format("Використання: java -jar book-catalog.jar [--input файл.csv] [--output звіт.txt] [--details]%n"
+        return String.format("Використання: java -jar book-catalog.jar [--input файл.csv] [--output звіт.txt] [--details] [--queries]%n"
                 + "  --details   додати деталі за форматами (час читання, кількість)%n"
+                + "  --queries   додати результати п'яти запитів Stream API%n"
                 + "  --help      показати довідку%n"
                 + "  --version   показати версію та номер збірки%n"
                 + "Формат рядка: назва;автор;сторінки;ціна[;printed|electronic] (UTF-8, роздільник ';')%n");

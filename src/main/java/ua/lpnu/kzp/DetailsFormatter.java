@@ -1,9 +1,10 @@
 package ua.lpnu.kzp;
 
-import java.util.EnumMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Формує розширений звіт (режим {@code --details}) з поліморфними показниками.
@@ -18,29 +19,27 @@ public final class DetailsFormatter {
     /**
      * Створює текст деталей для списку книжок будь-яких підтипів.
      *
-     * <p>Цикл працює через спільний тип {@link Book}: {@code format()} і
-     * {@code readingHours()} викликаються поліморфно, без перевірок за підтипом.</p>
+     * <p>Потік працює через спільний тип {@link Book}: {@code format()} і
+     * {@code readingHours()} викликаються поліморфно, без перевірок за підтипом
+     * (у ЛР4 цикл замінено на {@code map}/{@code joining} та {@link CatalogQueries}).</p>
      *
      * @param books книжки каталогу
      * @return багаторядковий текст із платформним роздільником рядків
      */
     public static String format(List<Book> books) {
+        Map<BookFormat, Long> counts = new CatalogQueries(books).countByFormat();
         StringBuilder text = new StringBuilder();
-        Map<BookFormat, Integer> counts = new EnumMap<>(BookFormat.class);
-        double totalHours = 0.0;
         text.append(String.format(Locale.ROOT, "=== Деталі за форматами ===%n"));
-        for (Book book : books) {
-            double hours = book.readingHours();
-            totalHours += hours;
-            counts.merge(book.format(), 1, Integer::sum);
-            text.append(String.format(Locale.ROOT, "  %s — %s, %s, читання ≈ %.1f год%n",
-                    book.displayName(), book.format().label(), storageNote(book), hours));
-        }
-        for (BookFormat format : BookFormat.values()) {
-            text.append(String.format(Locale.ROOT, "%-28s %d%n",
-                    "Книжок (" + format.label() + "):", counts.getOrDefault(format, 0)));
-        }
-        text.append(String.format(Locale.ROOT, "%-28s %.1f год%n", "Загальний час читання:", totalHours));
+        text.append(books.stream()
+                .map(book -> String.format(Locale.ROOT, "  %s — %s, %s, читання ≈ %.1f год%n",
+                        book.displayName(), book.format().label(), storageNote(book), book.readingHours()))
+                .collect(Collectors.joining()));
+        text.append(Arrays.stream(BookFormat.values())
+                .map(format -> String.format(Locale.ROOT, "%-28s %d%n",
+                        "Книжок (" + format.label() + "):", counts.getOrDefault(format, 0L)))
+                .collect(Collectors.joining()));
+        text.append(String.format(Locale.ROOT, "%-28s %.1f год%n", "Загальний час читання:",
+                new CatalogQueries(books).totalReadingHours()));
         return text.toString();
     }
 
