@@ -3,7 +3,9 @@ package ua.lpnu.kzp;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import ua.lpnu.kzp.storage.Repository;
 
 /**
  * Перетворює рядки каталогу на об'єкти {@link Book} і обчислює показники варіанта 1.
@@ -17,7 +19,8 @@ public final class CatalogProcessor {
     /** Кількість полів в одному записі (залишено для сумісності з ЛР1). */
     static final int FIELD_COUNT = Book.FIELD_COUNT;
 
-    private final List<Book> books = new ArrayList<>();
+    // ЛР5: прийняті книжки зберігаються в параметризованому сховищі замість списку.
+    private final Repository<Book> books = new Repository<>();
     private final List<String> errors = new ArrayList<>();
 
     /**
@@ -62,18 +65,29 @@ public final class CatalogProcessor {
         // ЛР4: цикл замінено потоками. reduce накопичує суму через незмінний record,
         // а max з BinaryOperator.maxBy залишає першу книжку серед рівних за ціною —
         // так само, як строге «>» у циклі ЛР2.
-        PagePrice totals = books.stream()
+        List<Book> all = books.all();
+        PagePrice totals = all.stream()
                 .map(Book::pagePrice)
                 .reduce(PagePrice.ZERO, PagePrice::plus);
-        Book mostExpensive = books.stream()
+        Book mostExpensive = all.stream()
                 .max(Comparator.comparingDouble(Book::price))
                 .orElse(null);
         return new CatalogSummary(books.size(), totals, mostExpensive, errors);
     }
 
+    /**
+     * Шукає прийняті книжки за умовою через {@link Repository#find}.
+     *
+     * @param condition умова для книжки або її супертипу
+     * @return незмінний список знайдених книжок у порядку прийняття
+     */
+    public List<Book> find(Predicate<? super Book> condition) {
+        return books.find(condition);
+    }
+
     /** @return незмінний список прийнятих книжок */
     public List<Book> books() {
-        return List.copyOf(books);
+        return books.all();
     }
 
     /** @return кількість коректних записів */

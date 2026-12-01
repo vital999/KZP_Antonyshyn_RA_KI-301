@@ -2,6 +2,7 @@ package ua.lpnu.kzp;
 
 import java.util.Locale;
 import java.util.Objects;
+import ua.lpnu.kzp.storage.CsvColumn;
 
 /**
  * Спільний базовий тип книжки каталогу (варіант 1).
@@ -22,9 +23,18 @@ public abstract sealed class Book permits PrintedBook, ElectronicBook {
     /** Кількість полів, якщо в рядку вказано необов'язковий формат книжки. */
     public static final int FIELD_COUNT_WITH_FORMAT = 5;
 
+    // ЛР5: анотації описують CSV-стовпці для універсального експортера; на поведінку
+    // класу вони не впливають.
+    @CsvColumn("назва")
     private final String title;
+
+    @CsvColumn("автор")
     private final String author;
+
+    @CsvColumn("сторінки")
     private final int pages;
+
+    @CsvColumn("ціна")
     private final double price;
 
     /**
