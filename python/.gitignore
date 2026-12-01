@@ -1,0 +1,10 @@
+reports/*.txt
+!reports/.gitkeep
+.venv/
+.venv-wheel/
+dist/
+build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
