@@ -18,6 +18,7 @@ public final class Main {
 
     private static final Path DEFAULT_INPUT = Path.of("data", "input.csv");
     private static final Path DEFAULT_OUTPUT = Path.of("report.txt");
+    private static final Path DEFAULT_EXPORT = Path.of("records-out.csv");
 
     private Main() {
     }
@@ -25,7 +26,8 @@ public final class Main {
     /**
      * Точка входу.
      *
-     * @param args {@code --help}, {@code --version}, {@code --input <файл>}, {@code --output <файл>}, {@code --details}, {@code --queries}
+     * @param args {@code --help}, {@code --version}, {@code --input <файл>}, {@code --output <файл>}, {@code --details}, {@code --queries},
+     *             {@code --records <файл>}, {@code --export <файл>}, {@code --json <файл>}, {@code --benchmark <N>}
      */
     public static void main(String[] args) {
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
@@ -41,11 +43,23 @@ public final class Main {
         Path output = DEFAULT_OUTPUT;
         boolean details = false;
         boolean queries = false;
+        Path records = null;
+        Path export = DEFAULT_EXPORT;
+        Path json = null;
+        int benchmark = 0;
         for (int i = 0; i < args.length; i++) {
             if ("--details".equals(args[i])) {
                 details = true;
             } else if ("--queries".equals(args[i])) {
                 queries = true;
+            } else if ("--records".equals(args[i]) && i + 1 < args.length) {
+                records = Path.of(args[++i]);
+            } else if ("--export".equals(args[i]) && i + 1 < args.length) {
+                export = Path.of(args[++i]);
+            } else if ("--json".equals(args[i]) && i + 1 < args.length) {
+                json = Path.of(args[++i]);
+            } else if ("--benchmark".equals(args[i]) && i + 1 < args.length && args[i + 1].matches("[1-9]\\d{0,6}")) {
+                benchmark = Integer.parseInt(args[++i]);
             } else if ("--input".equals(args[i]) && i + 1 < args.length) {
                 input = Path.of(args[++i]);
             } else if ("--output".equals(args[i]) && i + 1 < args.length) {
@@ -54,6 +68,12 @@ public final class Main {
                 out.printf("Невідомий аргумент: %s%n%s", args[i], helpText());
                 System.exit(2);
             }
+        }
+        if (benchmark > 0) {
+            System.exit(ExportBenchmark.run(benchmark, out));
+        }
+        if (records != null) {
+            System.exit(RecordsCommand.run(records, export, json, out));
         }
         System.exit(run(input, output, out, details, queries));
     }
@@ -125,6 +145,10 @@ public final class Main {
         return String.format("Використання: java -jar book-catalog.jar [--input файл.csv] [--output звіт.txt] [--details] [--queries]%n"
                 + "  --details   додати деталі за форматами (час читання, кількість)%n"
                 + "  --queries   додати результати п'яти запитів Stream API%n"
+                + "  --records файл.csv   ЛР5: прочитати записи BookRecord, експортувати й перевірити round-trip%n"
+                + "  --export файл.csv    куди записати CSV-експорт (типово records-out.csv)%n"
+                + "  --json файл.json     додатково експортувати JSON%n"
+                + "  --benchmark N        порівняти час експорту N записів з кешем полів і без нього%n"
                 + "  --help      показати довідку%n"
                 + "  --version   показати версію та номер збірки%n"
                 + "Формат рядка: назва;автор;сторінки;ціна[;printed|electronic] (UTF-8, роздільник ';')%n");

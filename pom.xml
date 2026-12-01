@@ -5,7 +5,7 @@
 
     <groupId>ua.lpnu.kzp</groupId>
     <artifactId>book-catalog</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
     <name>Book catalog (KZP, variant 1)</name>
 
     <properties>
