@@ -1,73 +1,83 @@
-"""Читання CSV і перетворення рядків на типізовані записи."""
+"""Читання CSV і перетворення рядків на об'єкти ``PrintedBook`` / ``AudioBook``.
+
+Обов'язкові стовпці — ``title,author,year,pages,genre`` (як у ЛР6). Необов'язкові:
+``format`` (``printed`` — типово, або ``audio``) і ``duration`` (хвилини, обов'язкова
+для аудіокниги). Файл ЛР6 без цих стовпців читається як набір друкованих книжок.
+"""
 
 import csv
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
-from typing import TypedDict
 
 from kzp_lab06.errors import DataError
+from kzp_lab06.models import MAX_YEAR, MIN_YEAR, AudioBook, Book, PrintedBook
 
-#: Обов'язкові стовпці варіанта 1 у порядку, в якому вони описані в REPORT.
+#: Обов'язкові стовпці варіанта 1.
 REQUIRED_FIELDS = ("title", "author", "year", "pages", "genre")
+#: Необов'язкові стовпці ЛР7.
+OPTIONAL_FIELDS = ("format", "duration")
 
-MIN_YEAR = 1450
-MAX_YEAR = 2100
-
-
-class Book(TypedDict):
-    """Типізований запис книжки після перевірки."""
-
-    line: int
-    title: str
-    author: str
-    year: int
-    pages: int
-    genre: str
+__all__ = ["MAX_YEAR", "MIN_YEAR", "REQUIRED_FIELDS", "Book", "iter_records", "load_records"]
 
 
-def _text(row: dict[str, str | None], field: str, line: int) -> str:
-    """Повертає непорожнє текстове значення поля без пробілів на краях."""
+def _raw(row: dict[str, str | None], field: str, line: int) -> str:
+    """Повертає значення поля як є або кидає ``DataError``, якщо значення відсутнє."""
     value = row.get(field)
     if value is None:
         raise DataError(f"Рядок {line}: відсутнє значення поля {field}")
-    value = value.strip()
-    if not value:
-        raise DataError(f"Рядок {line}: порожнє поле {field}")
     return value
 
 
-def _integer(row: dict[str, str | None], field: str, line: int, low: int, high: int) -> int:
-    """Перетворює поле на ціле число в межах ``low..high`` з контекстом помилки."""
-    text = _text(row, field, line)
+def _integer(row: dict[str, str | None], field: str, line: int) -> int:
+    """Перетворює текст на ``int``; діапазон перевіряє setter моделі."""
+    text = _raw(row, field, line).strip()
+    if not text:
+        raise DataError(f"Рядок {line}: порожнє поле {field}")
     try:
-        number = int(text)
+        return int(text)
     except ValueError as error:
         raise DataError(
             f"Рядок {line}: поле {field} має бути цілим числом, отримано «{text}»"
         ) from error
-    if not low <= number <= high:
-        raise DataError(
-            f"Рядок {line}: поле {field} має бути в межах {low}–{high}, отримано {number}"
-        )
-    return number
+
+
+def _printed(row: dict[str, str | None], line: int, **fields: object) -> Book:
+    """Створює друковану книжку; заповнена тривалість для неї — помилка."""
+    if (row.get("duration") or "").strip():
+        raise DataError(f"Рядок {line}: тривалість задається лише для format=audio")
+    return PrintedBook(**fields, line=line)  # type: ignore[arg-type]
+
+
+def _audio(row: dict[str, str | None], line: int, **fields: object) -> Book:
+    """Створює аудіокнигу; тривалість обов'язкова."""
+    return AudioBook(**fields, duration=_integer(row, "duration", line), line=line)  # type: ignore[arg-type]
+
+
+#: Фабрики підтипів за значенням стовпця ``format`` — без if/elif за класами.
+FACTORIES: dict[str, Callable[..., Book]] = {"printed": _printed, "audio": _audio}
 
 
 def parse_row(row: dict[str, str | None], line: int) -> Book:
-    """Перевіряє один рядок ``DictReader`` і повертає типізований запис.
-
-    Зайві значення в рядку (більше, ніж стовпців) — помилка; назва жанру
-    нормалізується до нижнього регістру, щоб «Novel» і «novel» були одним жанром.
-    """
+    """Перетворює рядок ``DictReader`` на об'єкт; помилку моделі доповнює номером рядка."""
     if None in row:
         raise DataError(f"Рядок {line}: зайві значення поза стовпцями")
-    return Book(
-        line=line,
-        title=_text(row, "title", line),
-        author=_text(row, "author", line),
-        year=_integer(row, "year", line, MIN_YEAR, MAX_YEAR),
-        pages=_integer(row, "pages", line, 1, 100_000),
-        genre=_text(row, "genre", line).lower(),
-    )
+    kind = (row.get("format") or "printed").strip().lower() or "printed"
+    factory = FACTORIES.get(kind)
+    if factory is None:
+        raise DataError(f"Рядок {line}: невідомий формат «{kind}» (очікується printed або audio)")
+    fields = {
+        "title": _raw(row, "title", line),
+        "author": _raw(row, "author", line),
+        "year": _integer(row, "year", line),
+        "pages": _integer(row, "pages", line),
+        "genre": _raw(row, "genre", line),
+    }
+    try:
+        return factory(row, line, **fields)
+    except DataError:
+        raise  # уже містить номер рядка (DataError — нащадок ValueError)
+    except (ValueError, TypeError) as error:
+        raise DataError(f"Рядок {line}: {error}") from error
 
 
 def check_header(fieldnames: list[str] | None) -> None:
@@ -84,11 +94,7 @@ def check_header(fieldnames: list[str] | None) -> None:
 
 
 def iter_records(lines: Iterable[str]) -> Iterator[Book]:
-    """Ліниво розбирає CSV-рядки: по одному запису за раз (основа потокової обробки).
-
-    Номер рядка береться з ``reader.line_num``, тому для значення в лапках із
-    перенесенням рядка помилка вказує на останній фізичний рядок запису.
-    """
+    """Ліниво перетворює CSV-рядки на об'єкти (основа потокової обробки)."""
     reader = csv.DictReader(lines)
     check_header(reader.fieldnames)
     reader.fieldnames = [name.strip() for name in reader.fieldnames or []]
@@ -97,11 +103,10 @@ def iter_records(lines: Iterable[str]) -> Iterator[Book]:
 
 
 def load_records(path: Path) -> list[Book]:
-    """Читає весь CSV-файл (UTF-8) у список записів.
+    """Читає весь CSV-файл (UTF-8) у список об'єктів.
 
-    Файл лише з заголовком дає порожній список. Файл не в UTF-8 —
-    ``DataError`` з ``UnicodeDecodeError`` як першопричиною; відсутній файл —
-    ``OSError`` (його обробляє CLI).
+    Файл лише з заголовком дає порожній список; файл не в UTF-8 — ``DataError`` з
+    ``UnicodeDecodeError`` у ``__cause__``; відсутній файл — ``OSError``.
     """
     with path.open("r", encoding="utf-8", newline="") as source:
         try:

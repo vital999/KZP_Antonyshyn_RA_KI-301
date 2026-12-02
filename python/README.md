@@ -1,4 +1,4 @@
-# kzp-lab06 — звіт за CSV-каталогом бібліотеки (КЗП, ЛР6, варіант 1)
+# kzp-lab06 — звіт за CSV-каталогом бібліотеки (КЗП, ЛР6–ЛР7, варіант 1)
 
 Python-застосунок читає CSV із книжками, перетворює рядки на типізовані записи, будує звіт (відбір, словник, множина) і записує його у файл.
 
@@ -72,4 +72,23 @@ python -m pytest
 ruff check .
 ruff format --check .
 python -m build --wheel
+```
+
+## Об'єктна модель (ЛР7)
+
+З версії 1.6.0 рядки CSV перетворюються на об'єкти (`models.py`):
+
+| Клас | Призначення |
+|---|---|
+| `Book` (ABC) | базова сутність: `@property` + setter-валідація для `title`, `author`, `year`, `pages`, `genre`; `__eq__`, `__hash__`, `__lt__` (автор, назва, рік), `__str__`, `__repr__` |
+| `PrintedBook` | `reading_time()` = сторінки × 2 хв |
+| `AudioBook` | додаткова властивість `duration` (хв); `reading_time()` = тривалість |
+| `ReadingTimeAware` | `Protocol`: `title`, `author`, `reading_time()` — аналіз працює з будь-яким таким об'єктом |
+| `LibrarySummary` | `@dataclass(frozen=True)`: кількість, друковані/аудіо, топ автор, загальний час |
+| `ReportWriter` | контекстний менеджер: запис у тимчасовий файл і атомарна заміна, очищення під час винятку |
+
+Необов'язкові стовпці CSV: `format` (`printed` — типово, `audio`) і `duration` (хвилини, лише для аудіокниг). Файл ЛР6 без них читається як набір друкованих книжок, а звіт збігається побайтово (`tests/data/expected-report-lab06.txt`).
+
+```bash
+kzp-lab06 data/library.csv reports/details.txt --details   # + розділ «Час читання (ЛР7)»
 ```

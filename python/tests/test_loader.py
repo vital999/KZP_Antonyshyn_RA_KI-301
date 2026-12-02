@@ -8,28 +8,22 @@ import pytest
 from conftest import DATA, HEADER
 from kzp_lab06.errors import DataError
 from kzp_lab06.loader import load_records, parse_row
+from kzp_lab06.models import PrintedBook
 
 
 def test_valid_file_is_typed(make_csv: Callable[[str], Path]) -> None:
     """Числа стають int, текст очищається від пробілів, жанр — у нижньому регістрі."""
     path = make_csv(HEADER + " Кобзар ,Тарас Шевченко,1840, 368 ,Poetry\n")
-    assert load_records(path) == [
-        {
-            "line": 2,
-            "title": "Кобзар",
-            "author": "Тарас Шевченко",
-            "year": 1840,
-            "pages": 368,
-            "genre": "poetry",
-        }
-    ]
+    [book] = load_records(path)
+    assert book == PrintedBook("Кобзар", "Тарас Шевченко", 1840, 368, "poetry")
+    assert (book.line, book.year, book.genre) == (2, 1840, "poetry")
 
 
 def test_sample_data_file() -> None:
     """Зразковий файл містить 12 записів, зокрема назву з комою й лапками."""
     records = load_records(DATA / "input.csv")
     assert len(records) == 12
-    assert any(book["title"] == 'Intermezzo, "Fata morgana" та інші' for book in records)
+    assert any(book.title == 'Intermezzo, "Fata morgana" та інші' for book in records)
 
 
 def test_header_only_gives_empty_list(make_csv: Callable[[str], Path]) -> None:
@@ -92,8 +86,8 @@ def test_invalid_rows(make_csv: Callable[[str], Path], row: str, message: str) -
 def test_boundary_values_are_accepted() -> None:
     """Граничні значення діапазонів допустимі."""
     row = {"title": "A", "author": "B", "year": "1450", "pages": "1", "genre": "x"}
-    assert parse_row(row, 2)["year"] == 1450
-    assert parse_row({**row, "year": "2100"}, 2)["year"] == 2100
+    assert parse_row(row, 2).year == 1450
+    assert parse_row({**row, "year": "2100"}, 2).year == 2100
 
 
 @pytest.mark.parametrize(
@@ -115,13 +109,13 @@ def test_extra_column_and_spaces_in_header(make_csv: Callable[[str], Path]) -> N
     path = make_csv(
         "title, author ,year,pages,genre,isbn\nКобзар,Тарас Шевченко,1840,368,poetry,123\n"
     )
-    assert load_records(path)[0]["author"] == "Тарас Шевченко"
+    assert load_records(path)[0].author == "Тарас Шевченко"
 
 
 def test_multiline_quoted_title(make_csv: Callable[[str], Path]) -> None:
     """Перенесення рядка в лапках належить значенню, а не розділяє записи."""
     path = make_csv(HEADER + '"Енеїда\nчастини I–VI",Іван Котляревський,1842,304,poetry\n')
-    assert load_records(path)[0]["title"] == "Енеїда\nчастини I–VI"
+    assert load_records(path)[0].title == "Енеїда\nчастини I–VI"
 
 
 def test_not_utf8_keeps_decode_error(tmp_path: Path) -> None:

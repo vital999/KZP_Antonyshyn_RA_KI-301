@@ -8,10 +8,10 @@ import argparse
 import sys
 from pathlib import Path
 
-from kzp_lab06.analysis import RECENT_FROM_YEAR, make_summary
+from kzp_lab06.analysis import RECENT_FROM_YEAR, library_summary, make_summary
 from kzp_lab06.errors import DataError
 from kzp_lab06.loader import load_records
-from kzp_lab06.reporting import format_report, write_report
+from kzp_lab06.reporting import format_details, format_report, write_report
 
 EXIT_OK = 0
 EXIT_DATA_ERROR = 1
@@ -31,6 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--stream", action="store_true", help="потокова обробка без завантаження всіх записів"
     )
+    parser.add_argument(
+        "--details", action="store_true", help="додати розділ ЛР7: час читання й підсумок"
+    )
     return parser
 
 
@@ -41,13 +44,16 @@ def run(argv: list[str] | None = None) -> int:
         print("Помилка: вхідний і вихідний файли збігаються", file=sys.stderr)
         return EXIT_FILE_ERROR
     try:
-        if args.stream:
+        if args.stream and not args.details:
             from kzp_lab06.streaming import stream_summary  # noqa: PLC0415
 
             summary = stream_summary(args.input, args.min_year)
+            text = format_report(summary, args.input.name)
         else:
-            summary = make_summary(load_records(args.input), args.min_year)
-        text = format_report(summary, args.input.name)
+            records = load_records(args.input)
+            text = format_report(make_summary(records, args.min_year), args.input.name)
+            if args.details:
+                text += format_details(records, library_summary(records))
         write_report(args.output, text)
     except DataError as error:
         print(f"Помилка даних: {error}", file=sys.stderr)
