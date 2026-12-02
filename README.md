@@ -157,3 +157,13 @@ java -jar target/book-catalog-1.4.0.jar --benchmark 20000
 - Помилки — `DataStorageException` (checked) з первинною причиною в `getCause()`.
 
 Запис варіанта 1 — `BookRecord(title, author, year, pages, genre)`; заголовок CSV — `автор,жанр,сторінки,назва,рік`; ключ відновлення — назва + автор. Дані: `data/records.csv` (8 записів, зокрема з комою й лапками та багаторядковий), `data/records-broken.csv` (хибне число), `data/records-empty.csv` (лише заголовок).
+
+## Python-етап (ЛР6)
+
+Тека [`python/`](python/) містить окремий пакет `kzp-lab06`. Він читає CSV бібліотеки (`title,author,year,pages,genre`) і будує звіт: відбір `year >= 2020`, кількість за жанром, множину авторів, сумарні сторінки й найдовшу книгу. Інструкції — у [`python/README.md`](python/README.md); CI — workflow `Python`.
+
+```bash
+cd python
+python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+python -m kzp_lab06.cli data/input.csv reports/summary.txt
+```
