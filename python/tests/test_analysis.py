@@ -12,12 +12,12 @@ from kzp_lab06.analysis import (
     total_pages,
     unique_authors,
 )
-from kzp_lab06.loader import Book
+from kzp_lab06.models import Book, PrintedBook
 
 
 def book(title: str, author: str, year: int, pages: int, genre: str) -> Book:
     """Створює запис для тесту."""
-    return Book(line=2, title=title, author=author, year=year, pages=pages, genre=genre)
+    return PrintedBook(title, author, year, pages, genre, line=2)
 
 
 KOBZAR = book("Кобзар", "Тарас Шевченко", 1840, 368, "poetry")

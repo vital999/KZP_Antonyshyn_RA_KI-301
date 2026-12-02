@@ -38,15 +38,15 @@ def summarize_stream(
     duplicates: set[tuple[str, str, int]] = set()
     for book in records:
         count += 1
-        pages += book["pages"]
-        if longest is None or book["pages"] > longest["pages"]:
+        pages += book.pages
+        if longest is None or book.pages > longest.pages:
             longest = book
-        if book["year"] >= min_year:
+        if book.year >= min_year:
             recent.append(book)
-        genres[book["genre"]] += 1
-        authors.add(book["author"])
+        genres[book.genre] += 1
+        authors.add(book.author)
         if track_duplicates:
-            key = (book["title"], book["author"], book["year"])
+            key = book.key
             if key in seen:
                 duplicates.add(key)
             seen.add(key)

@@ -167,3 +167,7 @@ cd python
 python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
 python -m kzp_lab06.cli data/input.csv reports/summary.txt
 ```
+
+### Об'єктна модель (ЛР7)
+
+`Book` → `PrintedBook` / `AudioBook` зі спільною операцією `reading_time()`, протокол `ReadingTimeAware`, незмінний `LibrarySummary` (`@dataclass(frozen=True)`). Звіт ЛР6 не змінився; розділ ЛР7 додає прапорець `--details`.

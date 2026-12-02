@@ -39,6 +39,8 @@ jobs:
           if [ -d .venv-wheel/Scripts ]; then PY=.venv-wheel/Scripts/python; else PY=.venv-wheel/bin/python; fi
           $PY -m pip install --no-deps dist/*.whl
           $PY -m kzp_lab06.cli data/input.csv reports/wheel-summary.txt
+          cmp reports/wheel-summary.txt tests/data/expected-report-lab06.txt
+          $PY -m kzp_lab06.cli data/library.csv reports/wheel-details.txt --details
           set +e; $PY -m kzp_lab06.cli data/broken.csv reports/broken.txt; code=$?; set -e
           echo "exit code for broken.csv: $code"; test "$code" -eq 1
       - name: Upload wheel

@@ -14,7 +14,7 @@ def test_iter_records_is_lazy() -> None:
     with (DATA / "input.csv").open(encoding="utf-8", newline="") as source:
         records = iter_records(source)
         assert isinstance(records, types.GeneratorType)
-        assert next(records)["title"] == "Кобзар"
+        assert next(records).title == "Кобзар"
 
 
 def test_stream_equals_basic_on_sample() -> None:
